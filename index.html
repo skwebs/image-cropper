@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>CropStudio — Precision Image Cropper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+<style>
+  :root {
+    --bg:        #0f0f11;
+    --surface:   #18181c;
+    --panel:     #1f1f25;
+    --border:    #2e2e38;
+    --amber:     #f5a623;
+    --amber-dim: #c4841b;
+    --red:       #e85454;
+    --green:     #4ecb71;
+    --text:      #e8e8f0;
+    --muted:     #6b6b80;
+    --mono:      'Space Mono', monospace;
+    --sans:      'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    overflow-x: hidden;
+    font-size: 14px;
+  }
+
+  /* ─── TOP BAR ─────────────────────────────────── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    color: var(--amber);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo-icon { width: 20px; height: 20px; }
+  .badge {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    background: var(--border);
+    color: var(--muted);
+    padding: 3px 7px;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+
+  /* ─── MAIN LAYOUT ─────────────────────────────── */
+  .main { max-width: 480px; margin: 0 auto; padding: 0 12px 80px; }
+
+  /* ─── SECTION LABEL ──────────────────────────── */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 20px 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── UPLOAD ZONE ─────────────────────────────── */
+  #uploadZone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 32px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--panel);
+    position: relative;
+    overflow: hidden;
+  }
+  #uploadZone.drag-over {
+    border-color: var(--amber);
+    background: #1f1c14;
+  }
+  #uploadZone:active { transform: scale(0.99); }
+  .upload-icon {
+    width: 40px; height: 40px;
+    margin: 0 auto 10px;
+    opacity: 0.5;
+  }
+  .upload-title {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .upload-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  #fileInput { display: none; }
+  .img-info-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: none;
+  }
+  .img-info-row.visible { display: flex; }
+  .img-thumb {
+    width: 40px; height: 40px;
+    object-fit: cover;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+  }
+  .img-meta { flex: 1; min-width: 0; }
+  .img-meta .name {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .img-meta .dims {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--amber);
+    margin-top: 2px;
+  }
+  .btn-change {
+    font-size: 11px;
+    background: var(--border);
+    border: none;
+    color: var(--muted);
+    padding: 5px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: var(--sans);
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-change:hover { background: #3a3a48; color: var(--text); }
+
+  /* ─── MODE SELECTOR ──────────────────────────── */
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .mode-tab {
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mode-tab.active {
+    border-color: var(--amber);
+    background: #1f1c14;
+  }
+  .mode-tab .radio {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid var(--muted);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+  .mode-tab.active .radio {
+    border-color: var(--amber);
+  }
+  .mode-tab.active .radio::after {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+  .mode-tab-label { font-size: 12px; font-weight: 500; line-height: 1.2; }
+  .mode-tab-sub { font-size: 10px; color: var(--muted); }
+
+  /* ─── CONTROL PANELS ─────────────────────────── */
+  .control-panel { display: none; }
+  .control-panel.active { display: block; }
+
+  .preset-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .preset-btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .preset-btn:hover { border-color: var(--muted); }
+  .preset-btn.active {
+    border-color: var(--amber);
+    color: var(--amber);
+    background: #1f1c14;
+  }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .form-field { display: flex; flex-direction: column; gap: 4px; }
+  .form-field label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .form-field input, .form-field select {
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s;
+    width: 100%;
+  }
+  .form-field input:focus, .form-field select:focus { border-color: var(--amber); }
+  .form-field input.error { border-color: var(--red); }
+  .form-field input.ok { border-color: var(--green); }
+  .form-field .hint {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+    min-height: 14px;
+    transition: color 0.15s;
+  }
+  .form-field .hint.error { color: var(--red); }
+  .form-field .hint.ok { color: var(--green); }
+
+  .divider-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin: 10px 0;
+  }
+  .divider-label::before, .divider-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── APPLY BUTTON ───────────────────────────── */
+  .btn-apply {
+    width: 100%;
+    padding: 11px;
+    background: var(--amber);
+    color: #0f0f11;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-top: 10px;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-apply:hover { background: #f0b84a; }
+  .btn-apply:active { transform: scale(0.98); }
+  .btn-apply:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* ─── CROPPER CONTAINER ──────────────────────── */
+  #cropperSection {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    animation: fadeIn 0.3s ease;
+  }
+  #cropperSection.visible { display: flex; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .cropper-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+  }
+  .zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .zoom-btn {
+    width: 28px; height: 28px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 5px;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.12s;
+    line-height: 1;
+  }
+  .zoom-btn:hover { background: var(--border); }
+  .zoom-val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--amber);
+    min-width: 42px;
+    text-align: center;
+  }
+  .rotate-btn {
+    width: 28px; height: 28px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 5px;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.12s;
+  }
+  .rotate-btn:hover { background: var(--border); }
+  .toolbar-right {
+    display: flex;
+    gap: 6px;
+  }
+
+  .cropper-stage {
+    background: #0a0a0c;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+    width: 100%;
+  }
+  .cropper-stage img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* Cropper.js overrides */
+  .cropper-view-box { outline: 2px solid var(--amber); outline-color: var(--amber); }
+  .cropper-line { background-color: rgba(245, 166, 35, 0.4); }
+  .cropper-point { background-color: var(--amber); width: 6px; height: 6px; }
+  .cropper-face { background: transparent; }
+  .cropper-modal { opacity: 0.65; background: #000; }
+
+  /* ─── LIVE STATS ─────────────────────────────── */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  .stat-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--amber);
+    font-weight: 700;
+  }
+  .stat-lbl {
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  /* ─── ACTION BUTTONS ─────────────────────────── */
+  .action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .btn {
+    padding: 11px 10px;
+    border-radius: 8px;
+    border: none;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    letter-spacing: 0.01em;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-crop { background: var(--amber); color: #0f0f11; font-weight: 700; }
+  .btn-crop:hover { background: #f0b84a; }
+  .btn-reset { background: var(--panel); border: 1.5px solid var(--border); color: var(--text); }
+  .btn-reset:hover { border-color: var(--muted); }
+  .btn-download { background: var(--green); color: #0f0f11; font-weight: 600; }
+  .btn-download:hover { background: #67d986; }
+  .btn-download:disabled { opacity: 0.3; cursor: not-allowed; }
+  .btn-recrop { background: var(--panel); border: 1.5px solid var(--border); color: var(--text); }
+  .btn-recrop:hover { border-color: var(--amber); color: var(--amber); }
+  .btn-recrop:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* ─── RESULT PREVIEW ─────────────────────────── */
+  #resultSection {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    animation: fadeIn 0.3s ease;
+  }
+  #resultSection.visible { display: flex; }
+  .result-stage {
+    background: #0a0a0c;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+    padding: 12px;
+  }
+  #resultImg {
+    max-width: 100%;
+    max-height: 320px;
+    border-radius: 5px;
+    display: block;
+  }
+  .result-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+  }
+  .result-dims {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--amber);
+  }
+  .result-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    background: var(--border);
+    padding: 3px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  /* ─── TOAST ──────────────────────────────────── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 18px;
+    border-radius: 40px;
+    font-size: 12px;
+    font-family: var(--mono);
+    white-space: nowrap;
+    transition: transform 0.25s cubic-bezier(.34,1.56,.64,1);
+    z-index: 9999;
+    pointer-events: none;
+  }
+  #toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+  #toast.success { border-color: var(--green); color: var(--green); }
+  #toast.error   { border-color: var(--red);   color: var(--red); }
+  #toast.info    { border-color: var(--amber);  color: var(--amber); }
+
+  /* ─── FORMAT PICKER ──────────────────────────── */
+  .format-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .format-row label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .format-btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    border: 1.5px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .format-btn.active {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  .quality-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .quality-row label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--amber);
+    cursor: pointer;
+  }
+  .quality-val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--amber);
+    min-width: 28px;
+    text-align: right;
+  }
+
+  /* ─── PRESET TEMPLATES ───────────────────────── */
+  .template-scroll {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .template-scroll::-webkit-scrollbar { display: none; }
+  .tpl-btn {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    min-width: 62px;
+  }
+  .tpl-btn:hover { border-color: var(--muted); }
+  .tpl-btn.active { border-color: var(--amber); background: #1f1c14; }
+  .tpl-preview {
+    background: var(--border);
+    border-radius: 2px;
+  }
+  .tpl-name { font-size: 10px; font-weight: 500; text-align: center; white-space: nowrap; }
+  .tpl-dims { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <div class="logo">
+    <svg class="logo-icon" viewBox="0 0 20 20" fill="none">
+      <rect x="1" y="1" width="18" height="18" rx="3" stroke="#f5a623" stroke-width="1.5"/>
+      <rect x="5" y="5" width="10" height="10" rx="1.5" fill="#f5a623" opacity="0.15"/>
+      <rect x="5" y="5" width="10" height="10" rx="1.5" stroke="#f5a623" stroke-width="1.5" stroke-dasharray="2 1"/>
+    </svg>
+    CropStudio
+  </div>
+  <span class="badge">v1.0</span>
+</header>
+
+<div class="main">
+
+  <!-- UPLOAD -->
+  <div class="section-label">01 — Source Image</div>
+
+  <div id="uploadZone">
+    <svg class="upload-icon" viewBox="0 0 40 40" fill="none">
+      <path d="M20 26V14M14 20l6-6 6 6" stroke="#6b6b80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="4" y="4" width="32" height="32" rx="6" stroke="#2e2e38" stroke-width="1.5"/>
+      <path d="M12 32h16" stroke="#2e2e38" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <div class="upload-title">Drop image or tap to browse</div>
+    <div class="upload-sub">JPG, PNG, WebP · max 20 MB</div>
+    <input type="file" id="fileInput" accept="image/*" />
+  </div>
+
+  <div class="img-info-row" id="imgInfoRow">
+    <img class="img-thumb" id="imgThumb" src="" alt="" />
+    <div class="img-meta">
+      <div class="name" id="imgName">–</div>
+      <div class="dims" id="imgDims">–</div>
+    </div>
+    <button class="btn-change" id="btnChange">Change</button>
+  </div>
+
+  <!-- MODE SELECTOR -->
+  <div class="section-label">02 — Crop Mode</div>
+  <div class="mode-tabs">
+    <div class="mode-tab active" data-mode="ratio" id="modeRatio">
+      <div class="radio"></div>
+      <div>
+        <div class="mode-tab-label">Ratio / Resolution</div>
+        <div class="mode-tab-sub">Fixed aspect + target size</div>
+      </div>
+    </div>
+    <div class="mode-tab" data-mode="dimension" id="modeDim">
+      <div class="radio"></div>
+      <div>
+        <div class="mode-tab-label">Width / Height</div>
+        <div class="mode-tab-sub">Exact pixel dimensions</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RATIO MODE PANEL -->
+  <div class="control-panel active" id="panelRatio">
+
+    <div class="section-label">03 — Quick Templates</div>
+    <div class="template-scroll" id="templateRow">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="divider-label">or choose ratio</div>
+
+    <div class="preset-grid" id="ratioPresets">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="form-grid" style="margin-top:10px;">
+      <div class="form-field" id="fieldCW">
+        <label>Custom W</label>
+        <input type="number" id="customRW" placeholder="e.g. 3" min="1" />
+      </div>
+      <div class="form-field" id="fieldCH">
+        <label>Custom H</label>
+        <input type="number" id="customRH" placeholder="e.g. 2" min="1" />
+      </div>
+    </div>
+
+    <div class="divider-label">optional resolution</div>
+
+    <div class="preset-grid" id="resPresets">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="form-grid" style="margin-top:8px;">
+      <div class="form-field">
+        <label>Output W (px)</label>
+        <input type="number" id="resW" placeholder="e.g. 600" min="1" />
+        <span class="hint" id="hintW"></span>
+      </div>
+      <div class="form-field">
+        <label>Output H (px)</label>
+        <input type="number" id="resH" placeholder="e.g. 600" min="1" />
+        <span class="hint" id="hintH"></span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- DIM MODE PANEL -->
+  <div class="control-panel" id="panelDim">
+    <div class="section-label">03 — Exact Dimensions</div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Width (px)</label>
+        <input type="number" id="dimW" placeholder="e.g. 800" min="1" />
+        <span class="hint" id="hintDW"></span>
+      </div>
+      <div class="form-field">
+        <label>Height (px)</label>
+        <input type="number" id="dimH" placeholder="e.g. 600" min="1" />
+        <span class="hint" id="hintDH"></span>
+      </div>
+    </div>
+    <div style="margin-top:8px; background:var(--panel); border:1px solid var(--border); border-radius:7px; padding:8px 12px;">
+      <span style="font-family:var(--mono); font-size:11px; color:var(--muted);">Derived ratio: </span>
+      <span style="font-family:var(--mono); font-size:11px; color:var(--amber);" id="derivedRatio">–</span>
+    </div>
+  </div>
+
+  <!-- EXPORT OPTIONS -->
+  <div class="section-label">04 — Export</div>
+  <div class="format-row">
+    <label>Format</label>
+    <button class="format-btn active" data-fmt="image/png">PNG</button>
+    <button class="format-btn" data-fmt="image/jpeg">JPG</button>
+    <button class="format-btn" data-fmt="image/webp">WebP</button>
+  </div>
+  <div class="quality-row" id="qualityRow" style="display:none;">
+    <label>Quality</label>
+    <input type="range" id="qualitySlider" min="0.1" max="1" step="0.05" value="0.9" />
+    <span class="quality-val" id="qualityVal">90%</span>
+  </div>
+
+  <!-- APPLY -->
+  <button class="btn-apply" id="btnApply" disabled>
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+      <path d="M2 7h10M7 2l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    Initialize Cropper
+  </button>
+
+  <!-- CROPPER SECTION -->
+  <div id="cropperSection">
+    <div class="section-label">05 — Adjust Image</div>
+    <div class="cropper-toolbar">
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="zoomOut">−</button>
+        <span class="zoom-val" id="zoomDisplay">100%</span>
+        <button class="zoom-btn" id="zoomIn">+</button>
+      </div>
+      <div class="toolbar-right">
+        <button class="rotate-btn" title="Rotate Left" id="rotL">↺</button>
+        <button class="rotate-btn" title="Rotate Right" id="rotR">↻</button>
+        <button class="rotate-btn" title="Flip H" id="flipH">↔</button>
+        <button class="rotate-btn" title="Flip V" id="flipV">↕</button>
+      </div>
+    </div>
+
+    <div class="cropper-stage" id="cropperStage">
+      <img id="cropperImg" src="" alt="crop" />
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-box">
+        <div class="stat-val" id="statRatio">–</div>
+        <div class="stat-lbl">Ratio</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statOutput">–</div>
+        <div class="stat-lbl">Output px</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statZoom">–</div>
+        <div class="stat-lbl">Zoom</div>
+      </div>
+    </div>
+
+    <div class="action-grid">
+      <button class="btn btn-crop" id="btnCrop">✂ Crop</button>
+      <button class="btn btn-reset" id="btnReset">⟳ Reset</button>
+    </div>
+  </div>
+
+  <!-- RESULT SECTION -->
+  <div id="resultSection">
+    <div class="section-label">06 — Result</div>
+    <div class="result-stage">
+      <img id="resultImg" src="" alt="result" />
+    </div>
+    <div class="result-meta">
+      <span class="result-dims" id="resultDims">–</span>
+      <span class="result-tag" id="resultFmt">PNG</span>
+    </div>
+    <div class="action-grid">
+      <button class="btn btn-download" id="btnDownload">↓ Download</button>
+      <button class="btn btn-recrop" id="btnRecrop">⤾ Re-Crop</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+<script>
+// ─── STATE ────────────────────────────────────────────────────────────────────
+const state = {
+  imageFile: null,
+  imageSrc: null,
+  originalWidth: 0,
+  originalHeight: 0,
+  mode: 'ratio',     // 'ratio' | 'dimension'
+  ratio: 1,
+  outputWidth: null,
+  outputHeight: null,
+  scaleX: 1,
+  scaleY: 1,
+  format: 'image/png',
+  quality: 0.9,
+  croppedCanvas: null,
+};
+
+let cropper = null;
+
+// ─── PRESETS DATA ────────────────────────────────────────────────────────────
+const RATIO_PRESETS = [
+  { label: '1:1',  w: 1, h: 1 },
+  { label: '4:3',  w: 4, h: 3 },
+  { label: '3:2',  w: 3, h: 2 },
+  { label: '16:9', w: 16, h: 9 },
+  { label: '3:4',  w: 3, h: 4 },
+  { label: '9:16', w: 9, h: 16 },
+  { label: 'Free', w: 0, h: 0 },
+];
+
+const RES_PRESETS = [
+  { label: '300×300',   w: 300,  h: 300  },
+  { label: '600×600',   w: 600,  h: 600  },
+  { label: '1200×900',  w: 1200, h: 900  },
+  { label: '1920×1080', w: 1920, h: 1080 },
+];
+
+const TEMPLATES = [
+  { name: 'Passport', dims: '35×45mm', w: 413, h: 531, ratio: 35/45 },
+  { name: 'ID Card',  dims: '85×54mm', w: 1004, h: 638, ratio: 85/54 },
+  { name: 'Square',   dims: '1:1',     w: 600, h: 600, ratio: 1 },
+  { name: 'FB Cover', dims: '820×312', w: 820, h: 312, ratio: 820/312 },
+  { name: 'Twitter',  dims: '1500×500',w: 1500, h: 500, ratio: 3 },
+  { name: 'LinkedIn', dims: '1584×396',w: 1584, h: 396, ratio: 4 },
+];
+
+// ─── DOM REFS ────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const uploadZone   = $('uploadZone');
+const fileInput    = $('fileInput');
+const imgInfoRow   = $('imgInfoRow');
+const imgThumb     = $('imgThumb');
+const imgName      = $('imgName');
+const imgDims      = $('imgDims');
+const btnChange    = $('btnChange');
+const modeRatio    = $('modeRatio');
+const modeDim      = $('modeDim');
+const panelRatio   = $('panelRatio');
+const panelDim     = $('panelDim');
+const btnApply     = $('btnApply');
+const cropperSection = $('cropperSection');
+const resultSection  = $('resultSection');
+const cropperImg   = $('cropperImg');
+const resultImg    = $('resultImg');
+const resultDims   = $('resultDims');
+const resultFmt    = $('resultFmt');
+const toastEl      = $('toast');
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type = 'info') {
+  toastEl.textContent = msg;
+  toastEl.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.className = '', 2600);
+}
+
+// ─── BUILD PRESETS UI ────────────────────────────────────────────────────────
+function buildPresets() {
+  // Template row
+  const tRow = $('templateRow');
+  TEMPLATES.forEach((t, i) => {
+    const btn = document.createElement('div');
+    btn.className = 'tpl-btn';
+    btn.dataset.idx = i;
+    // draw mini preview
+    const maxPW = 28, maxPH = 24;
+    let pw = maxPW, ph = pw / t.ratio;
+    if (ph > maxPH) { ph = maxPH; pw = ph * t.ratio; }
+    btn.innerHTML = `
+      <div class="tpl-preview" style="width:${Math.round(pw)}px;height:${Math.round(ph)}px;"></div>
+      <div class="tpl-name">${t.name}</div>
+      <div class="tpl-dims">${t.dims}</div>`;
+    btn.addEventListener('click', () => applyTemplate(t, btn));
+    tRow.appendChild(btn);
+  });
+
+  // Ratio presets
+  const rp = $('ratioPresets');
+  RATIO_PRESETS.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn';
+    btn.textContent = p.label;
+    btn.dataset.w = p.w;
+    btn.dataset.h = p.h;
+    btn.addEventListener('click', () => {
+      clearTemplateActive();
+      document.querySelectorAll('#ratioPresets .preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (p.w > 0) {
+        $('customRW').value = p.w;
+        $('customRH').value = p.h;
+      } else {
+        $('customRW').value = '';
+        $('customRH').value = '';
+      }
+      onRatioInputChange();
+    });
+    rp.appendChild(btn);
+  });
+
+  // Resolution presets
+  const resPre = $('resPresets');
+  RES_PRESETS.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn';
+    btn.textContent = p.label;
+    btn.dataset.w = p.w;
+    btn.dataset.h = p.h;
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#resPresets .preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      $('resW').value = p.w;
+      $('resH').value = p.h;
+      onResInputChange();
+    });
+    resPre.appendChild(btn);
+  });
+}
+
+function clearTemplateActive() {
+  document.querySelectorAll('.tpl-btn').forEach(b => b.classList.remove('active'));
+}
+
+function applyTemplate(t, btn) {
+  clearTemplateActive();
+  btn.classList.add('active');
+  document.querySelectorAll('#ratioPresets .preset-btn').forEach(b => b.classList.remove('active'));
+  $('customRW').value = t.w;
+  $('customRH').value = t.h;
+  // set resolution
+  $('resW').value = t.w;
+  $('resH').value = t.h;
+  document.querySelectorAll('#resPresets .preset-btn').forEach(b => b.classList.remove('active'));
+  onRatioInputChange();
+  onResInputChange();
+}
+
+// ─── FILE UPLOAD ─────────────────────────────────────────────────────────────
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+btnChange.addEventListener('click', () => fileInput.click());
+
+function loadFile(file) {
+  if (!file.type.startsWith('image/')) { showToast('Please upload an image file', 'error'); return; }
+  if (file.size > 20 * 1024 * 1024) { showToast('File too large (max 20 MB)', 'error'); return; }
+  state.imageFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    state.imageSrc = e.target.result;
+    // get dimensions
+    const img = new Image();
+    img.onload = () => {
+      state.originalWidth = img.naturalWidth;
+      state.originalHeight = img.naturalHeight;
+      // thumb
+      imgThumb.src = state.imageSrc;
+      imgName.textContent = file.name;
+      imgDims.textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+      uploadZone.style.display = 'none';
+      imgInfoRow.classList.add('visible');
+      // reset crop sections
+      cropperSection.classList.remove('visible');
+      resultSection.classList.remove('visible');
+      destroyCropper();
+      validateAll();
+      showToast('Image loaded ✓', 'success');
+    };
+    img.src = state.imageSrc;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ─── MODE TOGGLE ─────────────────────────────────────────────────────────────
+[modeRatio, modeDim].forEach(tab => {
+  tab.addEventListener('click', () => {
+    state.mode = tab.dataset.mode;
+    modeRatio.classList.toggle('active', state.mode === 'ratio');
+    modeDim.classList.toggle('active', state.mode === 'dimension');
+    panelRatio.classList.toggle('active', state.mode === 'ratio');
+    panelDim.classList.toggle('active', state.mode === 'dimension');
+    validateAll();
+  });
+});
+
+// ─── RATIO INPUTS ────────────────────────────────────────────────────────────
+$('customRW').addEventListener('input', onRatioInputChange);
+$('customRH').addEventListener('input', onRatioInputChange);
+
+function onRatioInputChange() {
+  const rw = parseFloat($('customRW').value);
+  const rh = parseFloat($('customRH').value);
+  if (rw > 0 && rh > 0) {
+    state.ratio = rw / rh;
+    // auto-fill resolution if empty
+    const rWin = $('resW'), rHin = $('resH');
+    if (!rWin.value && !rHin.value) {
+      // suggest a sensible default
+    }
+  }
+  validateAll();
+}
+
+// ─── RESOLUTION INPUTS ───────────────────────────────────────────────────────
+$('resW').addEventListener('input', onResInputChange);
+$('resH').addEventListener('input', onResInputChange);
+
+function onResInputChange() {
+  const rw = parseInt($('resW').value);
+  const rh = parseInt($('resH').value);
+  const hW = $('hintW'), hH = $('hintH');
+  const rWin = $('resW'), rHin = $('resH');
+
+  if (rw > 0 && state.originalWidth > 0) {
+    if (rw > state.originalWidth) {
+      hW.textContent = `Max: ${state.originalWidth}px`;
+      hW.className = 'hint error';
+      rWin.className = 'error';
+    } else {
+      hW.textContent = '✓ valid';
+      hW.className = 'hint ok';
+      rWin.className = 'ok';
+    }
+  } else { hW.textContent = ''; hW.className = 'hint'; rWin.className = ''; }
+
+  if (rh > 0 && state.originalHeight > 0) {
+    if (rh > state.originalHeight) {
+      hH.textContent = `Max: ${state.originalHeight}px`;
+      hH.className = 'hint error';
+      rHin.className = 'error';
+    } else {
+      hH.textContent = '✓ valid';
+      hH.className = 'hint ok';
+      rHin.className = 'ok';
+    }
+  } else { hH.textContent = ''; hH.className = 'hint'; rHin.className = ''; }
+
+  // check ratio consistency if ratio set
+  if (rw > 0 && rh > 0 && state.ratio > 0) {
+    const derivedR = rw / rh;
+    const diff = Math.abs(derivedR - state.ratio) / state.ratio;
+    if (diff > 0.03) {
+      hW.textContent = '⚠ Doesn\'t match ratio';
+      hW.className = 'hint error';
+    }
+  }
+  validateAll();
+}
+
+// ─── DIM INPUTS ──────────────────────────────────────────────────────────────
+$('dimW').addEventListener('input', onDimChange);
+$('dimH').addEventListener('input', onDimChange);
+
+function onDimChange() {
+  const dw = parseInt($('dimW').value);
+  const dh = parseInt($('dimH').value);
+  const hDW = $('hintDW'), hDH = $('hintDH');
+  const dWin = $('dimW'), dHin = $('dimH');
+
+  if (dw > 0 && state.originalWidth > 0) {
+    if (dw > state.originalWidth) {
+      hDW.textContent = `Max: ${state.originalWidth}px`;
+      hDW.className = 'hint error';
+      dWin.className = 'error';
+    } else {
+      hDW.textContent = '✓ valid';
+      hDW.className = 'hint ok';
+      dWin.className = 'ok';
+    }
+  } else { hDW.textContent = ''; dWin.className = ''; }
+
+  if (dh > 0 && state.originalHeight > 0) {
+    if (dh > state.originalHeight) {
+      hDH.textContent = `Max: ${state.originalHeight}px`;
+      hDH.className = 'hint error';
+      dHin.className = 'error';
+    } else {
+      hDH.textContent = '✓ valid';
+      hDH.className = 'hint ok';
+      dHin.className = 'ok';
+    }
+  } else { hDH.textContent = ''; dHin.className = ''; }
+
+  if (dw > 0 && dh > 0) {
+    const r = dw / dh;
+    const gcd = gcdCalc(dw, dh);
+    $('derivedRatio').textContent = `${dw/gcd}:${dh/gcd}  (${r.toFixed(3)})`;
+    state.ratio = r;
+  } else {
+    $('derivedRatio').textContent = '–';
+  }
+  validateAll();
+}
+
+function gcdCalc(a, b) { return b === 0 ? a : gcdCalc(b, a % b); }
+
+// ─── VALIDATION ──────────────────────────────────────────────────────────────
+function validateAll() {
+  if (!state.imageSrc) { btnApply.disabled = true; return; }
+  let valid = false;
+
+  if (state.mode === 'ratio') {
+    const rw = parseFloat($('customRW').value);
+    const rh = parseFloat($('customRH').value);
+    const resW = parseInt($('resW').value);
+    const resH = parseInt($('resH').value);
+
+    const freeMode = (rw <= 0 || rh <= 0);
+    if (freeMode) { state.ratio = NaN; }
+    else { state.ratio = rw / rh; }
+
+    // resolution validation
+    const resOk = (!resW && !resH) ||
+      (resW > 0 && resH > 0 && resW <= state.originalWidth && resH <= state.originalHeight);
+
+    valid = resOk; // ratio is optional; free crop allowed
+    state.outputWidth  = resW || null;
+    state.outputHeight = resH || null;
+  } else {
+    const dw = parseInt($('dimW').value);
+    const dh = parseInt($('dimH').value);
+    valid = dw > 0 && dh > 0 && dw <= state.originalWidth && dh <= state.originalHeight;
+    state.outputWidth  = dw || null;
+    state.outputHeight = dh || null;
+    if (dw > 0 && dh > 0) state.ratio = dw / dh;
+  }
+
+  btnApply.disabled = !valid;
+}
+
+// ─── FORMAT ──────────────────────────────────────────────────────────────────
+document.querySelectorAll('.format-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.format = btn.dataset.fmt;
+    $('qualityRow').style.display = (state.format !== 'image/png') ? 'flex' : 'none';
+  });
+});
+$('qualitySlider').addEventListener('input', function() {
+  state.quality = parseFloat(this.value);
+  $('qualityVal').textContent = Math.round(this.value * 100) + '%';
+});
+
+// ─── APPLY / INIT CROPPER ─────────────────────────────────────────────────────
+btnApply.addEventListener('click', initCropper);
+
+function initCropper(src) {
+  const imgSrc = (typeof src === 'string') ? src : state.imageSrc;
+  destroyCropper();
+
+  cropperImg.src = imgSrc;
+  cropperSection.classList.add('visible');
+  resultSection.classList.remove('visible');
+
+  cropperImg.onload = () => {
+    const ratio = isNaN(state.ratio) ? NaN : state.ratio;
+
+    cropper = new Cropper(cropperImg, {
+      aspectRatio: ratio || NaN,
+      viewMode: 1,
+      dragMode: 'move',
+      autoCropArea: 0.95,
+      cropBoxResizable: false,
+      cropBoxMovable: false,
+      scalable: true,
+      zoomable: true,
+      zoomOnTouch: true,
+      zoomOnWheel: true,
+      responsive: true,
+      background: true,
+      guides: true,
+      center: true,
+      highlight: false,
+      ready() {
+        updateStats();
+        showToast('Drag to reposition image', 'info');
+      },
+      zoom(e) {
+        const z = Math.round(e.detail.ratio * 100);
+        $('zoomDisplay').textContent = z + '%';
+        $('statZoom').textContent = z + '%';
+      },
+      crop() { updateStats(); },
+    });
+  };
+
+  // Update stat display
+  const rW = state.outputWidth, rH = state.outputHeight;
+  $('statOutput').textContent = rW && rH ? `${rW}×${rH}` : 'Native';
+  if (!isNaN(state.ratio) && state.ratio > 0) {
+    const g = gcdCalc(Math.round(state.ratio * 100), 100);
+    $('statRatio').textContent = state.ratio.toFixed(3);
+  } else {
+    $('statRatio').textContent = 'Free';
+  }
+  $('statZoom').textContent = '100%';
+
+  setTimeout(() => cropperSection.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+}
+
+function updateStats() {
+  if (!cropper) return;
+  const z = Math.round(cropper.getImageData().scaleX * 100);
+  $('statZoom').textContent = z + '%';
+  $('zoomDisplay').textContent = z + '%';
+}
+
+function destroyCropper() {
+  if (cropper) { cropper.destroy(); cropper = null; }
+}
+
+// ─── TOOLBAR CONTROLS ────────────────────────────────────────────────────────
+$('zoomIn').addEventListener('click', () => cropper && cropper.zoom(0.1));
+$('zoomOut').addEventListener('click', () => cropper && cropper.zoom(-0.1));
+$('rotL').addEventListener('click', () => cropper && cropper.rotate(-90));
+$('rotR').addEventListener('click', () => cropper && cropper.rotate(90));
+$('flipH').addEventListener('click', () => {
+  if (!cropper) return;
+  state.scaleX = state.scaleX === -1 ? 1 : -1;
+  cropper.scaleX(state.scaleX);
+});
+$('flipV').addEventListener('click', () => {
+  if (!cropper) return;
+  state.scaleY = state.scaleY === -1 ? 1 : -1;
+  cropper.scaleY(state.scaleY);
+});
+
+// ─── CROP ────────────────────────────────────────────────────────────────────
+$('btnCrop').addEventListener('click', doCrop);
+$('btnReset').addEventListener('click', () => {
+  if (cropper) { cropper.reset(); state.scaleX = 1; state.scaleY = 1; showToast('Reset', 'info'); }
+});
+
+function doCrop() {
+  if (!cropper) return;
+  const opts = { imageSmoothingEnabled: true, imageSmoothingQuality: 'high' };
+  if (state.outputWidth)  opts.width  = state.outputWidth;
+  if (state.outputHeight) opts.height = state.outputHeight;
+
+  const canvas = cropper.getCroppedCanvas(opts);
+  if (!canvas) { showToast('Crop failed', 'error'); return; }
+  state.croppedCanvas = canvas;
+
+  const dataUrl = canvas.toDataURL(state.format, state.quality);
+  resultImg.src = dataUrl;
+  resultDims.textContent = `${canvas.width} × ${canvas.height} px`;
+  const fmtLabel = { 'image/png': 'PNG', 'image/jpeg': 'JPG', 'image/webp': 'WebP' }[state.format];
+  resultFmt.textContent = fmtLabel;
+
+  resultSection.classList.add('visible');
+  setTimeout(() => resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+  showToast(`Cropped: ${canvas.width}×${canvas.height}px ✓`, 'success');
+}
+
+// ─── DOWNLOAD ────────────────────────────────────────────────────────────────
+$('btnDownload').addEventListener('click', () => {
+  if (!state.croppedCanvas) return;
+  const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[state.format];
+  const link = document.createElement('a');
+  link.download = `cropstudio-${Date.now()}.${ext}`;
+  link.href = state.croppedCanvas.toDataURL(state.format, state.quality);
+  link.click();
+  showToast('Downloaded ✓', 'success');
+});
+
+// ─── RE-CROP ──────────────────────────────────────────────────────────────────
+$('btnRecrop').addEventListener('click', () => {
+  if (!state.croppedCanvas) return;
+  const newSrc = state.croppedCanvas.toDataURL('image/png');
+  const img = new Image();
+  img.onload = () => {
+    state.originalWidth  = img.naturalWidth;
+    state.originalHeight = img.naturalHeight;
+    state.imageSrc = newSrc;
+    imgThumb.src = newSrc;
+    imgDims.textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+    imgName.textContent = 'recropped-image.png';
+    resultSection.classList.remove('visible');
+    state.croppedCanvas = null;
+    // re-validate dimensions
+    $('resW').value = '';
+    $('resH').value = '';
+    $('dimW').value = '';
+    $('dimH').value = '';
+    $('hintW').textContent = '';
+    $('hintH').textContent = '';
+    $('hintDW').textContent = '';
+    $('hintDH').textContent = '';
+    validateAll();
+    initCropper(newSrc);
+    showToast('Re-crop mode: new source loaded', 'info');
+  };
+  img.src = newSrc;
+});
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+buildPresets();
+</script>
+</body>
+</html>
